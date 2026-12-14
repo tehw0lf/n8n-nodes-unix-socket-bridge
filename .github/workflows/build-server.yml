@@ -28,3 +28,4 @@ jobs:
       root_dir: "server"
       artifact_path: "dist"
       publish_github_release: true
+      tag_prefix: "server-"

@@ -61,6 +61,8 @@ sudo cp examples/* /etc/socket-bridge/ # optional
 sudo chown -R your-username:your-group /etc/socket-bridge
 ```
 
+The two components have their own git tags: server releases are tagged `server-v<version>`, and n8n-node versions are tagged `n8n-node-v<version>` (the npm package version itself carries no prefix). Older plain `v<version>` tags, up to `v1.4.10`, came from both components and are left as they are.
+
 ## 📖 Quick Start
 
 ### 1. Start a Socket Server

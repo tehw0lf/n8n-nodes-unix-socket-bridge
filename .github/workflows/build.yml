@@ -28,3 +28,4 @@ jobs:
       library_path: "dist"
       root_dir: "n8n-node"
       npm_audit_omit_dev: true
+      tag_prefix: "n8n-node-"
