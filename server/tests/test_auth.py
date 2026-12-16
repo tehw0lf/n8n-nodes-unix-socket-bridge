@@ -3,15 +3,16 @@
 Test script for Unix Socket Bridge authentication
 """
 
-import socket
 import json
 import os
-import time
+import socket
 import subprocess
 import sys
-from typing import Dict, Any
+import time
+from typing import Any
 
-def send_request(socket_path: str, request: Dict[str, Any]) -> Dict[str, Any]:
+
+def send_request(socket_path: str, request: dict[str, Any]) -> dict[str, Any]:
     """Send a request to the Unix socket server"""
     try:
         client_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -28,8 +29,8 @@ def send_request(socket_path: str, request: Dict[str, Any]) -> Dict[str, Any]:
         client_socket.close()
         return response
         
-    except Exception as e:
-        return {'success': False, 'error': f'Connection error: {str(e)}'}
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
+        return {'success': False, 'error': f'Connection error: {e!s}'}
 
 def test_auth_disabled():
     """Test authentication when disabled"""
@@ -91,8 +92,7 @@ def test_auth_enabled():
     """Test authentication when enabled"""
     print("\n=== Testing AUTH_ENABLED=true ===")
     
-    test_token = "test-secret-token-123"
-    test_token_hash = "3d2e1e355ee2f5e3ac3f0a9bb642a7575528da5a5843019c7ba2503d24ea9948"  # SHA-256 of test_token
+    test_token_hash = "3d2e1e355ee2f5e3ac3f0a9bb642a7575528da5a5843019c7ba2503d24ea9948"  # SHA-256 of "test-secret-token-123"
     
     # Create temporary config file with auth enabled
     import tempfile
@@ -161,8 +161,7 @@ def test_rate_limiting():
     """Test authentication rate limiting"""
     print("\n=== Testing Authentication Rate Limiting ===")
     
-    test_token = "test-secret-token-123"
-    test_token_hash = "3d2e1e355ee2f5e3ac3f0a9bb642a7575528da5a5843019c7ba2503d24ea9948"  # SHA-256 of test_token
+    test_token_hash = "3d2e1e355ee2f5e3ac3f0a9bb642a7575528da5a5843019c7ba2503d24ea9948"  # SHA-256 of "test-secret-token-123"
     
     # Create temporary config file with auth enabled
     import tempfile
@@ -264,7 +263,7 @@ def main():
     except AssertionError as e:
         print(f"\n❌ Test failed: {e}")
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
         print(f"\n💥 Test error: {e}")
         sys.exit(1)
 

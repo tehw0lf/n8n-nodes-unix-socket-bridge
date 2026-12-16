@@ -3,10 +3,11 @@
 Test runner script for Unix Socket Bridge Server
 Uses uv to manage virtual environment and dependencies
 """
+import os
 import subprocess
 import sys
-import os
 from pathlib import Path
+
 
 def check_uv():
     """Check if uv is available"""
@@ -31,9 +32,9 @@ def run_tests_with_uv():
             "test_socket_server.py",
             "test_cli_client.py", 
             "test_integration.py"
-        ], capture_output=False)
+        ], capture_output=False, check=False)
         return result.returncode
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
         print(f"Error running tests with uv: {e}")
         return 1
 
@@ -139,9 +140,9 @@ except Exception as e:
     print(f'❌ Basic tests failed: {e}')
     sys.exit(1)
 """
-        ], capture_output=False)
+        ], capture_output=False, check=False)
         return result.returncode
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
         print(f"Error running fallback tests: {e}")
         return 1
 
@@ -153,7 +154,7 @@ def run_specific_test_file(test_file):
         result = subprocess.run([
             "uv", "run", "--extra", "test", "pytest", 
             "-v", test_file
-        ], capture_output=False)
+        ], capture_output=False, check=False)
         return result.returncode
     else:
         try:

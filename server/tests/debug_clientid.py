@@ -3,11 +3,12 @@
 Debug client ID behavior
 """
 
-import socket
 import json
 import os
-import time
+import socket
 import subprocess
+import time
+
 
 def send_request_with_same_socket(socket_path: str, requests: list) -> list:
     """Send multiple requests using the same socket connection"""
@@ -37,8 +38,8 @@ def send_request_with_same_socket(socket_path: str, requests: list) -> list:
         client_socket.close()
         return results
         
-    except Exception as e:
-        return [{'success': False, 'error': f'Connection error: {str(e)}'}]
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
+        return [{'success': False, 'error': f'Connection error: {e!s}'}]
 
 def main():
     """Debug client ID behavior"""
@@ -74,7 +75,7 @@ def main():
             'auth_token': test_token
         })
         
-        results = send_request_with_same_socket('/tmp/playerctl.sock', requests)
+        send_request_with_same_socket('/tmp/playerctl.sock', requests)
         
         # Print server output
         server_output, _ = server_proc.communicate(timeout=1)

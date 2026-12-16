@@ -10,3 +10,8 @@ dependencies = [
     "pytest-mock>=3.10.0",
     "coverage>=7.0.0"
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
