@@ -22,6 +22,7 @@ jobs:
     with:
       tool: "uv"
       install: "sync --locked"
+      lint: "run ruff check"
       test: "run pytest"
       build_branch: "run build-dist.py"
       build_main: "run build-dist.py"
