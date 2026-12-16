@@ -2,19 +2,19 @@
 Tests for authentication functionality including hashed tokens
 """
 
-import pytest
 import hashlib
-import os
+import importlib.util
 import json
-import tempfile
-import socket
-import threading
-import time
-from unittest.mock import patch, MagicMock
+import os
 
 # Import the server module using importlib for hyphenated filename
 import sys
-import importlib.util
+import tempfile
+import time
+from unittest.mock import patch
+
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 socket_server_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "socket-server.py")

@@ -3,11 +3,12 @@
 Debug test script for authentication rate limiting
 """
 
-import socket
 import json
 import os
-import time
+import socket
 import subprocess
+import time
+
 
 def send_request(socket_path: str, request: dict) -> dict:
     """Send a request to the Unix socket server"""
@@ -26,8 +27,8 @@ def send_request(socket_path: str, request: dict) -> dict:
         client_socket.close()
         return response
         
-    except Exception as e:
-        return {'success': False, 'error': f'Connection error: {str(e)}'}
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
+        return {'success': False, 'error': f'Connection error: {e!s}'}
 
 def main():
     """Debug rate limiting"""

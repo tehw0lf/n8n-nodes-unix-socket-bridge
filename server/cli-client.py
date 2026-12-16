@@ -4,14 +4,14 @@ Unix Socket Bridge CLI Client
 Command-line interface for interacting with configurable Unix socket servers.
 """
 
-import socket
-import json
 import argparse
-import sys
+import json
 import os
-from typing import Dict, Any, Optional, List
-from pathlib import Path
+import socket
+import sys
 import time
+from typing import Any
+
 
 class SocketClient:
     def __init__(self, socket_path: str, timeout: int = 10, verbose: bool = False):
@@ -47,7 +47,7 @@ class SocketClient:
                 except UnicodeDecodeError:
                     raise ValueError("Invalid UTF-8 in response")
                     
-            except socket.timeout:
+            except TimeoutError:
                 if data:
                     break  # Use what we have
                 raise
@@ -57,7 +57,7 @@ class SocketClient:
             
         return data.decode('utf-8')
         
-    def send_request(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    def send_request(self, request: dict[str, Any]) -> dict[str, Any]:
         """Send a request to the Unix socket server"""
         try:
             # Check if socket exists
@@ -96,29 +96,29 @@ class SocketClient:
             return {'success': False, 'error': f'Socket not found: {self.socket_path}'}
         except PermissionError:
             return {'success': False, 'error': f'Permission denied: {self.socket_path}'}
-        except socket.timeout:
+        except TimeoutError:
             return {'success': False, 'error': f'Request timeout after {self.timeout} seconds'}
         except json.JSONDecodeError as e:
-            return {'success': False, 'error': f'Invalid JSON response: {str(e)}'}
-        except Exception as e:
-            return {'success': False, 'error': f'Connection failed: {str(e)}'}
+            return {'success': False, 'error': f'Invalid JSON response: {e!s}'}
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
+            return {'success': False, 'error': f'Connection failed: {e!s}'}
     
-    def introspect(self) -> Dict[str, Any]:
+    def introspect(self) -> dict[str, Any]:
         """Get server information and available commands"""
         return self.send_request({'command': '__introspect__'})
     
-    def ping(self) -> Dict[str, Any]:
+    def ping(self) -> dict[str, Any]:
         """Ping the server"""
         return self.send_request({'command': '__ping__'})
     
-    def execute_command(self, command: str, parameters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def execute_command(self, command: str, parameters: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute a specific command with parameters"""
         request = {'command': command}
         if parameters:
             request['parameters'] = parameters
         return self.send_request(request)
 
-def format_table(headers: List[str], rows: List[List[str]]) -> str:
+def format_table(headers: list[str], rows: list[list[str]]) -> str:
     """Format data as a simple ASCII table"""
     # Calculate column widths
     col_widths = [len(h) for h in headers]
@@ -141,7 +141,7 @@ def format_table(headers: List[str], rows: List[List[str]]) -> str:
     
     return "\n".join(lines)
 
-def print_server_info(info: Dict[str, Any], detailed: bool = True):
+def print_server_info(info: dict[str, Any], detailed: bool = True):
     """Pretty print server information"""
     if not info.get('success'):
         print(f"❌ Error: {info.get('error', 'Unknown error')}")
@@ -375,7 +375,7 @@ Examples:
                     print("\n⚠️  Stderr:")
                     print(response['stderr'], file=sys.stderr)
             else:
-                print(f"❌ Command failed")
+                print("❌ Command failed")
                 if response.get('error'):
                     print(f"   Error: {response['error']}")
                 if response.get('stderr'):

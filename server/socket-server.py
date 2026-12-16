@@ -4,22 +4,24 @@ Generic Unix Socket Server
 Configurable socket server that can execute predefined commands based on JSON configuration.
 """
 
+import argparse
+import contextlib
+import hashlib
+import json
+import logging
+import os
+import pwd
+import re
+import secrets
+import signal
 import socket
 import subprocess
-import json
-import os
-import argparse
-import logging
-import signal
 import sys
-from typing import Dict, Any, List, Tuple
-import re
+import threading
 from collections import defaultdict
 from time import time
-import threading
-import secrets
-import hashlib
-import pwd
+from typing import Any
+
 
 class AuthRateLimiter:
     """Rate limiter for authentication attempts"""
@@ -118,9 +120,9 @@ class ConfigurableSocketServer:
             # Load hashed token from environment variable or config file
             self.auth_token_hash = self._load_auth_token_hash()
             if not self.auth_token_hash:
-                logging.error("Authentication enabled but no hashed token configured")
-                logging.error("Set AUTH_TOKEN_HASH environment variable or 'auth_token_hash' in config file")
-                logging.error("Use generate-token-hash.py to create secure hashed tokens")
+                logging.error("Authentication enabled but no hashed token configured")  # noqa: LOG015 - runs before logging is configured and self.logger exists
+                logging.error("Set AUTH_TOKEN_HASH environment variable or 'auth_token_hash' in config file")  # noqa: LOG015 - runs before logging is configured and self.logger exists
+                logging.error("Use generate-token-hash.py to create secure hashed tokens")  # noqa: LOG015 - runs before logging is configured and self.logger exists
                 sys.exit(1)
         
         # Authentication rate limiting
@@ -179,7 +181,7 @@ class ConfigurableSocketServer:
         """Verify a token against its stored hash"""
         return hashlib.sha256(token.encode('utf-8')).hexdigest() == token_hash
     
-    def validate_auth(self, request: Dict[str, Any], client_id: str) -> tuple[bool, str]:
+    def validate_auth(self, request: dict[str, Any], client_id: str) -> tuple[bool, str]:
         """Validate authentication token from request"""
         # If auth is disabled, always allow
         if not self.auth_enabled:
@@ -215,7 +217,7 @@ class ConfigurableSocketServer:
         self.auth_rate_limiter.record_success(client_id)
         return True, ""
         
-    def load_config(self, config_path: str) -> Dict[str, Any]:
+    def load_config(self, config_path: str) -> dict[str, Any]:
         """Load and validate configuration file"""
         try:
             with open(config_path, 'r') as f:
@@ -241,11 +243,11 @@ class ConfigurableSocketServer:
                     
             return config
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
             print(f"Error loading config: {e}")
             sys.exit(1)
     
-    def _expand_config_templates(self, config: Dict[str, Any]) -> Dict[str, Any]:
+    def _expand_config_templates(self, config: dict[str, Any]) -> dict[str, Any]:
         """Expand template variables in configuration for portability
         
         Supported templates:
@@ -298,7 +300,7 @@ class ConfigurableSocketServer:
         
         return replace_templates(config)
     
-    def validate_executable_path(self, executable: List[str], config = None) -> bool:
+    def validate_executable_path(self, executable: list[str], config = None) -> bool:
         """Validate that executable is in allowed paths"""
         if not config:
             config = self.config
@@ -326,7 +328,7 @@ class ConfigurableSocketServer:
                     return True
             return False
             
-    def validate_request(self, request: Dict[str, Any]) -> Tuple[bool, str]:
+    def validate_request(self, request: dict[str, Any]) -> tuple[bool, str]:
         """Validate incoming request against configuration"""
         if 'command' not in request:
             return False, "Missing 'command' field"
@@ -353,57 +355,51 @@ class ConfigurableSocketServer:
                     return False, f"Missing required parameter: {param_name}"
                     
                 # Validate parameter value
-                if param_value is not None:
-                    if not self.validate_parameter_value(param_value, param_config):
-                        return False, f"Invalid value for parameter '{param_name}'"
+                if param_value is not None and not self.validate_parameter_value(param_value, param_config):
+                    return False, f"Invalid value for parameter '{param_name}'"
                         
         return True, ""
         
-    def validate_parameter_value(self, value: Any, param_config: Dict[str, Any]) -> bool:
+    def validate_parameter_value(self, value: Any, param_config: dict[str, Any]) -> bool:
         """Validate a parameter value against its configuration"""
         param_type = param_config.get('type', 'string')
         
         # Type validation
-        if param_type == 'string' and not isinstance(value, str):
-            return False
-        elif param_type == 'number' and not isinstance(value, (int, float)):
-            return False
-        elif param_type == 'boolean' and not isinstance(value, bool):
+        if param_type == 'string' and not isinstance(value, str) or param_type == 'number' and not isinstance(value, (int, float)) or param_type == 'boolean' and not isinstance(value, bool):
             return False
             
         # Pattern validation for strings
-        if param_type == 'string' and 'pattern' in param_config:
-            if not re.match(param_config['pattern'], value):
-                return False
+        if param_type == 'string' and 'pattern' in param_config and not re.match(param_config['pattern'], value):
+            return False
                 
         # Enum validation
-        if 'enum' in param_config:
-            if value not in param_config['enum']:
-                return False
+        if 'enum' in param_config and value not in param_config['enum']:
+            return False
         
         # Length validation for strings
-        if param_type == 'string' and 'max_length' in param_config:
-            if len(value) > param_config['max_length']:
-                return False
+        if param_type == 'string' and 'max_length' in param_config and len(value) > param_config['max_length']:
+            return False
         
         # NEW: Default validation for strings without explicit rules
-        if param_type == 'string' and isinstance(value, str):
-            if 'pattern' not in param_config and 'enum' not in param_config:
-                # Check if strict mode is disabled (opt-out)
-                if self.config.get('strict_parameter_validation', True):
-                    # Conservative default: alphanumeric + basic safe punctuation
-                    default_pattern = r'^[a-zA-Z0-9._\-\s]+$'
-                    if not re.match(default_pattern, value):
-                        self.logger.warning(
-                            f"Parameter value '{value}' failed default validation. "
-                            f"Consider adding explicit 'pattern' or 'enum' validation in config."
-                        )
-                        return False
-                    else:
-                        self.logger.debug(
-                            f"Applied default validation pattern to parameter (value: '{value}')"
-                        )
-                
+        # Check if strict mode is disabled (opt-out)
+        if (
+            param_type == 'string' and isinstance(value, str)
+            and 'pattern' not in param_config and 'enum' not in param_config
+            and self.config.get('strict_parameter_validation', True)
+        ):
+            # Conservative default: alphanumeric + basic safe punctuation
+            default_pattern = r'^[a-zA-Z0-9._\-\s]+$'
+            if not re.match(default_pattern, value):
+                self.logger.warning(
+                    f"Parameter value '{value}' failed default validation. "
+                    f"Consider adding explicit 'pattern' or 'enum' validation in config."
+                )
+                return False
+            else:
+                self.logger.debug(
+                    f"Applied default validation pattern to parameter (value: '{value}')"
+                )
+
         return True
     
     def check_rate_limit(self, client_id: str) -> bool:
@@ -426,7 +422,7 @@ class ConfigurableSocketServer:
         self.request_times[client_id].append(now)
         return True
         
-    def handle_introspection(self) -> Dict[str, Any]:
+    def handle_introspection(self) -> dict[str, Any]:
         """Return server configuration for client introspection"""
         return {
             'success': True,
@@ -445,7 +441,7 @@ class ConfigurableSocketServer:
             }
         }
         
-    def execute_command(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    def execute_command(self, request: dict[str, Any]) -> dict[str, Any]:
         """Execute a command based on the request"""
         command = request['command']
         
@@ -486,6 +482,7 @@ class ConfigurableSocketServer:
             
             result = subprocess.run(
                 executable,
+                check=False,
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -522,7 +519,7 @@ class ConfigurableSocketServer:
                 'error': f"Command timeout after {timeout} seconds",
                 'command': command
             }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
             self.logger.error(f"Command execution error: {e}")
             return {
                 'success': False,
@@ -531,7 +528,7 @@ class ConfigurableSocketServer:
                 'command': command
             }
             
-    def format_response(self, response: Dict[str, Any], format_config: Dict[str, Any]) -> Dict[str, Any]:
+    def format_response(self, response: dict[str, Any], format_config: dict[str, Any]) -> dict[str, Any]:
         """Apply custom response formatting"""
         if format_config.get('parse_json', False) and response['stdout']:
             try:
@@ -541,7 +538,7 @@ class ConfigurableSocketServer:
                 
         return response
     
-    def _expand_env_templates(self, env: Dict[str, str]) -> Dict[str, str]:
+    def _expand_env_templates(self, env: dict[str, str]) -> dict[str, str]:
         """Expand templates in environment variables
         
         If DBUS_SESSION_BUS_ADDRESS is not set but needed, try to detect it.
@@ -605,7 +602,7 @@ class ConfigurableSocketServer:
                 except UnicodeDecodeError:
                     raise ValueError("Invalid UTF-8 in request")
                     
-            except socket.timeout:
+            except TimeoutError:
                 if data:
                     break  # Use what we have
                 else:
@@ -625,7 +622,7 @@ class ConfigurableSocketServer:
             # Try to get peer credentials (Linux-specific)
             import struct
             creds = client_socket.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i'))
-            pid, uid, gid = struct.unpack('3i', creds)
+            pid, _uid, _gid = struct.unpack('3i', creds)
             auth_client_id = f"process_{pid}"
         except (OSError, AttributeError, ImportError):
             # Fallback to socket ID if peer credentials not available
@@ -684,23 +681,21 @@ class ConfigurableSocketServer:
         except json.JSONDecodeError as e:
             error_response = {'success': False, 'error': 'Invalid JSON', 'details': str(e)}
             client_socket.send(json.dumps(error_response).encode())
-        except socket.timeout:
+        except TimeoutError:
             error_response = {'success': False, 'error': 'Request timeout'}
             client_socket.send(json.dumps(error_response).encode())
         except ValueError as e:
             error_response = {'success': False, 'error': str(e)}
             client_socket.send(json.dumps(error_response).encode())
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
             self.logger.error(f"Client handling error: {e}")
             error_response = {'success': False, 'error': 'Internal server error'}
             if self.config.get('debug', False):
                 error_response['details'] = str(e)
             client_socket.send(json.dumps(error_response).encode())
         finally:
-            try:
+            with contextlib.suppress(OSError):
                 client_socket.close()
-            except:
-                pass
                 
     def start_server(self):
         """Start the Unix socket server"""
@@ -767,7 +762,7 @@ class ConfigurableSocketServer:
                         self.logger.info("Server socket closed by shutdown signal")
                         break
                         
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
             self.logger.error(f"Server error: {e}")
         finally:
             self.cleanup()
@@ -776,15 +771,11 @@ class ConfigurableSocketServer:
         """Clean up resources"""
         self.running = False
         if self.server_socket:
-            try:
+            with contextlib.suppress(OSError):
                 self.server_socket.close()
-            except:
-                pass
         if os.path.exists(self.socket_path):
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(self.socket_path)
-            except:
-                pass
             
     def signal_handler(self, signum, frame):
         """Handle shutdown signals"""
@@ -792,10 +783,8 @@ class ConfigurableSocketServer:
         self.running = False
         # Force close the server socket to break out of accept()
         if self.server_socket:
-            try:
+            with contextlib.suppress(OSError):
                 self.server_socket.close()
-            except:
-                pass
         
 
 def main():
@@ -813,40 +802,40 @@ def main():
         token = secrets.token_urlsafe(32)
         token_hash = ConfigurableSocketServer.hash_token(token)
         
-        print(f"Generated secure authentication token:")
-        print(f"")
-        print(f"🔑 PLAINTEXT TOKEN (store securely, give to clients):")
+        print("Generated secure authentication token:")
+        print()
+        print("🔑 PLAINTEXT TOKEN (store securely, give to clients):")
         print(f"   {token}")
-        print(f"")
-        print(f"🔒 HASHED TOKEN (store on server, more secure):")
+        print()
+        print("🔒 HASHED TOKEN (store on server, more secure):")
         print(f"   {token_hash}")
-        print(f"")
-        print(f"📋 Environment variable options:")
-        print(f"")
-        print(f"   Option 1 - Secure (recommended):")
+        print()
+        print("📋 Environment variable options:")
+        print()
+        print("   Option 1 - Secure (recommended):")
         print(f"   export AUTH_TOKEN_HASH={token_hash}")
-        print(f"")
-        print(f"   Option 2 - Simple (less secure):")
+        print()
+        print("   Option 2 - Simple (less secure):")
         print(f"   export AUTH_TOKEN={token}")
-        print(f"")
-        print(f"⚠️  SECURITY NOTE:")
-        print(f"   - Give the PLAINTEXT token to n8n clients")
-        print(f"   - Store the HASHED token on the server for better security")
-        print(f"   - Never store plaintext tokens in config files or logs")
+        print()
+        print("⚠️  SECURITY NOTE:")
+        print("   - Give the PLAINTEXT token to n8n clients")
+        print("   - Store the HASHED token on the server for better security")
+        print("   - Never store plaintext tokens in config files or logs")
         return
     
     # Hash existing token
     if args.hash_token:
         token_hash = ConfigurableSocketServer.hash_token(args.hash_token)
-        print(f"Token hash generated:")
-        print(f"")
-        print(f"🔑 PLAINTEXT TOKEN:")
+        print("Token hash generated:")
+        print()
+        print("🔑 PLAINTEXT TOKEN:")
         print(f"   {args.hash_token}")
-        print(f"")
-        print(f"🔒 HASHED TOKEN (for server storage):")
+        print()
+        print("🔒 HASHED TOKEN (for server storage):")
         print(f"   {token_hash}")
-        print(f"")
-        print(f"📋 Use this environment variable:")
+        print()
+        print("📋 Use this environment variable:")
         print(f"   export AUTH_TOKEN_HASH={token_hash}")
         return
     
@@ -923,7 +912,7 @@ def main():
     server = ConfigurableSocketServer(args.config)
     
     if args.validate:
-        print(f"✅ Configuration is valid")
+        print("✅ Configuration is valid")
         print(f"Server: {server.config['name']}")
         print(f"Socket: {server.config['socket_path']}")
         print(f"Runtime user: {os.getuid()} ({pwd.getpwuid(os.getuid()).pw_name})")
@@ -932,7 +921,7 @@ def main():
         print(f"Threading: {'Enabled' if server.config.get('enable_threading', False) else 'Disabled'}")
         print(f"Authentication: {'Enabled' if server.auth_enabled else 'Disabled'}")
         if server.auth_enabled:
-            print(f"Auth mode: SHA-256 hashed token (secure)")
+            print("Auth mode: SHA-256 hashed token (secure)")
             print(f"Auth token hash loaded: {'Yes' if server.auth_token_hash else 'No'}")
         return
         
@@ -945,7 +934,7 @@ def main():
         server.start_server()
     except KeyboardInterrupt:
         server.logger.info("Server stopped by user")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
         server.logger.error(f"Server failed: {e}")
         sys.exit(1)
 

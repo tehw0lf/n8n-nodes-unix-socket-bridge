@@ -22,11 +22,11 @@ Examples:
 """
 
 import argparse
+import getpass
 import hashlib
 import secrets
 import sys
-import getpass
-from typing import Tuple
+
 
 def generate_random_token(length: int = 32) -> str:
     """Generate a cryptographically secure random token"""
@@ -48,7 +48,7 @@ def interactive_token_input() -> str:
         print("\nCancelled by user", file=sys.stderr)
         sys.exit(1)
 
-def generate_token_and_hash(token: str = None) -> Tuple[str, str]:
+def generate_token_and_hash(token: str | None = None) -> tuple[str, str]:
     """Generate or use provided token and return token and its hash"""
     if token is None:
         token = generate_random_token()

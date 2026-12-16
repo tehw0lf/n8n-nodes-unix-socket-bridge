@@ -2,20 +2,22 @@
 Unit tests for ConfigurableSocketServer class
 Tests the improved server with rate limiting, size limits, and security features
 """
-import pytest
 import json
-import subprocess
-import tempfile
-from unittest.mock import Mock, patch
-import sys
 import os
+import subprocess
+import sys
+import tempfile
 import time
+from unittest.mock import Mock, patch
+
+import pytest
 
 # Add server directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Import from socket-server.py (with hyphen)
 import importlib.util
+
 socket_server_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "socket-server.py")
 spec = importlib.util.spec_from_file_location("socket_server", socket_server_path)
 socket_server = importlib.util.module_from_spec(spec)
@@ -254,7 +256,7 @@ class TestCommandExecution:
         try:
             server = ConfigurableSocketServer(temp_config)
             request = {"command": "custom_env"}
-            result = server.execute_command(request)
+            server.execute_command(request)
             
             # Verify custom env was used
             mock_subprocess.assert_called_once()
@@ -589,12 +591,12 @@ class TestEnhancedParameterValidation:
             
             # Valid enum value
             request = {'command': 'enum_test', 'parameters': {'level': 'info'}}
-            valid, error = server.validate_request(request)
+            valid, _error = server.validate_request(request)
             assert valid == True
             
             # Invalid enum value
             request = {'command': 'enum_test', 'parameters': {'level': 'invalid'}}
-            valid, error = server.validate_request(request)
+            valid, _error = server.validate_request(request)
             assert valid == False
             
         finally:
@@ -622,12 +624,12 @@ class TestEnhancedParameterValidation:
             
             # Valid email
             request = {'command': 'pattern_test', 'parameters': {'email': 'test@example.com'}}
-            valid, error = server.validate_request(request)
+            valid, _error = server.validate_request(request)
             assert valid == True
             
             # Invalid email
             request = {'command': 'pattern_test', 'parameters': {'email': 'not_an_email'}}
-            valid, error = server.validate_request(request)
+            valid, _error = server.validate_request(request)
             assert valid == False
             
         finally:

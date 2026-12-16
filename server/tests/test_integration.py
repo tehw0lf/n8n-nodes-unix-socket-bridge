@@ -2,17 +2,16 @@
 Integration tests for Unix Socket Server and CLI Client
 Tests the full server-client communication flow
 """
-import pytest
+import contextlib
 import json
-import threading
-import time
-import tempfile
 import os
 import socket
-from pathlib import Path
 import sys
-import signal
+import threading
+import time
 from unittest.mock import patch
+
+import pytest
 
 # Add server directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -71,7 +70,7 @@ class TestServerClientIntegration:
                 while server.running:
                     try:
                         server.server_socket.settimeout(1.0)  # Allow periodic checks
-                        client_socket, address = server.server_socket.accept()
+                        client_socket, _address = server.server_socket.accept()
                         
                         # Handle client request
                         data = client_socket.recv(8192).decode('utf-8')
@@ -99,26 +98,22 @@ class TestServerClientIntegration:
                         
                         client_socket.close()
                         
-                    except socket.timeout:
+                    except TimeoutError:
                         continue  # Check if server should keep running
                     except OSError:
                         break  # Socket was closed
                         
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
                 print(f"Server error: {e}")
             finally:
                 if hasattr(server, 'server_socket') and server.server_socket:
-                    try:
+                    with contextlib.suppress(OSError):
                         server.server_socket.close()
-                    except:
-                        pass
                 
                 # Clean up socket file
-                try:
+                with contextlib.suppress(OSError):
                     if os.path.exists(server.socket_path):
                         os.unlink(server.socket_path)
-                except:
-                    pass
         
         self.server_thread = threading.Thread(target=run_server)
         self.server_thread.daemon = True
@@ -224,7 +219,7 @@ class TestServerClientIntegration:
             assert "error" in result
             assert "Invalid JSON" in result["error"]
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
             pytest.fail(f"Failed to test invalid JSON: {e}")
     
     def test_missing_required_parameters_integration(self, config_file, temp_socket_path):
@@ -395,7 +390,7 @@ class TestErrorRecovery:
                 # This should catch the exception and return error response
                 try:
                     response = server.execute_command(request)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
                     response = {'success': False, 'error': str(e)}
                 
                 client_socket.send(json.dumps(response).encode('utf-8'))

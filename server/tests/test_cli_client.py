@@ -1,18 +1,19 @@
 """
 Unit tests for SocketClient CLI class
 """
-import pytest
 import json
-import socket
-from unittest.mock import Mock, patch
-import sys
 import os
+import sys
+from unittest.mock import Mock, patch
+
+import pytest
 
 # Add server directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Import from cli-client.py (with hyphen)
 import importlib.util
+
 cli_client_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "cli-client.py")
 spec = importlib.util.spec_from_file_location("cli_client", cli_client_path)
 cli_client = importlib.util.module_from_spec(spec)
@@ -96,7 +97,7 @@ class TestSocketClient:
         
         mock_socket = Mock()
         mock_socket_class.return_value = mock_socket
-        mock_socket.connect.side_effect = socket.timeout()
+        mock_socket.connect.side_effect = TimeoutError()
         
         client = SocketClient("/tmp/test.sock")
         result = client.send_request({"command": "__ping__"})
@@ -183,7 +184,6 @@ class TestSocketClientIntegration:
         """Test handling of large responses that might require multiple recv calls"""
         # This is a more complex integration test that would need a real server
         # For now, we'll mock it to test the buffer handling logic
-        pass
     
     def test_send_request_with_custom_timeout(self):
         """Test that custom timeout values are properly applied"""
@@ -293,7 +293,7 @@ class TestSocketClientEdgeCases:
             
             # Test with a request that should serialize fine
             request = {"command": "test", "data": "normal string"}
-            result = client.send_request(request)
+            client.send_request(request)
             
             # Should work without issues
             mock_socket.send.assert_called()
@@ -417,7 +417,7 @@ class TestEnhancedSocketClient:
         client = SocketClient("/tmp/test.sock")
         
         mock_socket = Mock()
-        mock_socket.recv.side_effect = [b'partial', socket.timeout()]
+        mock_socket.recv.side_effect = [b'partial', TimeoutError()]
         mock_socket.settimeout = Mock()
         
         result = client.receive_full_response(mock_socket)
@@ -738,7 +738,7 @@ class TestEnhancedErrorHandling:
         assert "connection failed" in result["error"].lower()
         
         # Timeout error
-        mock_socket.connect.side_effect = socket.timeout()
+        mock_socket.connect.side_effect = TimeoutError()
         result = client.send_request({"command": "__ping__"})
         assert "error" in result
         assert "request timeout" in result["error"].lower()

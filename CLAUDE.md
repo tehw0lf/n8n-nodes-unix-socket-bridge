@@ -59,6 +59,23 @@ Always run these commands before committing:
 cd n8n-node && npm run lint && npm run test && npm run build
 ```
 
+For changes under `server/`, also run:
+
+```bash
+cd server && uv sync --locked && uv run ruff check && uv run pytest
+```
+
+### Python Server Lint and Tests
+
+`ruff` is a locked dev dependency of `server/` (dependency group `dev`), installed by `uv sync`.
+
+```bash
+cd server
+uv sync                # install dependencies including the dev group
+uv run ruff check      # lint (default rule set, no configuration)
+uv run pytest          # unit and integration tests
+```
+
 ### Python Server Testing
 
 ```bash

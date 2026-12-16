@@ -1,12 +1,13 @@
 """
 Test configuration and fixtures for Unix Socket Server tests
 """
-import pytest
-import tempfile
+import contextlib
 import json
 import os
-from pathlib import Path
-from typing import Dict, Any
+import tempfile
+
+import pytest
+
 
 @pytest.fixture(autouse=True)
 def disable_auth_by_default():
@@ -96,10 +97,8 @@ def config_file(sample_config, temp_socket_path):
     yield config_path
     
     # Cleanup
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(config_path)
-    except:
-        pass
 
 @pytest.fixture
 def invalid_config_file():
@@ -116,7 +115,5 @@ def invalid_config_file():
     yield config_path
     
     # Cleanup
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(config_path)
-    except:
-        pass

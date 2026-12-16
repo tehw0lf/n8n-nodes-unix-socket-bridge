@@ -6,13 +6,11 @@ Creates a clean production distribution with only the necessary files
 for deployment and operation, with version management and archive creation.
 """
 
-import os
-import shutil
-import sys
-import tarfile
 import json
+import shutil
+import tarfile
 import tomllib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -29,7 +27,7 @@ def get_version():
         with open(pyproject_path, "rb") as f:
             data = tomllib.load(f)
             return data.get("project", {}).get("version", "1.0.0")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary: report any failure instead of crashing
         print(f"Warning: Failed to read version from pyproject.toml: {e}")
         return "1.0.0"
 
@@ -38,7 +36,7 @@ def create_version_info(version: str, dist_dir: Path):
     """Create version information file."""
     version_info = {
         "version": version,
-        "build_date": datetime.now(timezone.utc).isoformat(),
+        "build_date": datetime.now(UTC).isoformat(),
         "component": "unix-socket-bridge-server"
     }
     
@@ -172,7 +170,7 @@ echo "For more information, see README.md"
     with open(install_script, 'w') as f:
         f.write(install_content)
     install_script.chmod(0o755)
-    print(f"  Created: install.sh")
+    print("  Created: install.sh")
     
     # Create uninstall script
     print("Creating uninstall script...")
@@ -224,7 +222,7 @@ echo "Uninstallation complete!"
     with open(uninstall_script, 'w') as f:
         f.write(uninstall_content)
     uninstall_script.chmod(0o755)
-    print(f"  Created: uninstall.sh")
+    print("  Created: uninstall.sh")
     
     # Create simple deployment README
     print("Creating deployment README...")
@@ -307,7 +305,7 @@ See the main README.md for detailed configuration and troubleshooting informatio
     
     with open(deploy_readme, 'w') as f:
         f.write(deploy_content)
-    print(f"  Created: DEPLOY.md")
+    print("  Created: DEPLOY.md")
     
     # Create version information file in dist directory
     print("Creating version information...")
